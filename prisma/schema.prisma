@@ -7,4 +7,44 @@ datasource db {
     url      = env("DATABASE_URL")
 }
 
-// Add your models here
+model User {
+    id           String   @id @default(uuid())
+    firstName    String
+    lastName     String
+    email        String   @unique
+    phoneNumber  String?  @unique
+    passwordHash String?
+    isVerified   Boolean  @default(false)
+    createdAt    DateTime @default(now())
+    updatedAt    DateTime @updatedAt
+
+    // Refresh Token (hashed for security)
+    refreshTokenHash   String?
+    refreshTokenExpiry DateTime?
+
+    // Password Reset Token
+    resetToken       String?
+    resetTokenExpiry DateTime?
+
+    // Email OTP Verification
+    otpCode     String?
+    otpExpiry   DateTime?
+    otpVerified Boolean   @default(false)
+
+    oauthProviders OAuthProvider[]
+
+    @@map("users")
+}
+
+model OAuthProvider {
+    id         String   @id @default(uuid())
+    userId     String
+    provider   String // 'APPLE' or 'GOOGLE'
+    providerId String
+    createdAt  DateTime @default(now())
+
+    user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+    @@unique([provider, providerId])
+    @@map("oauth_providers")
+}

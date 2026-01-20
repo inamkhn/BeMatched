@@ -5,6 +5,7 @@ import { ConfigModule } from '@nestjs/config';
 import { WinstonModule } from 'nest-winston';
 import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { ProfileModule } from './modules/profile/profile.module';
 import { HealthResolver } from './common/resolvers/health.resolver';
 import { validate } from './config/env.validation';
 import { winstonConfig } from './config/winston.config';
@@ -48,6 +49,7 @@ import { winstonConfig } from './config/winston.config';
     }),
     PrismaModule,
     AuthModule,
+    ProfileModule,
   ],
   providers: [HealthResolver],
 })

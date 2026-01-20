@@ -7,16 +7,54 @@ datasource db {
     url      = env("DATABASE_URL")
 }
 
+enum UserRole {
+    TALENT
+    EMPLOYER
+}
+
+enum JobType {
+    FULL_TIME
+    PART_TIME
+    INTERNSHIP
+    CONTRACT
+}
+
+enum LocationType {
+    ON_SITE
+    REMOTE
+    HYBRID
+}
+
+enum LanguageProficiency {
+    BASIC
+    CONVERSATIONAL
+    FLUENT
+    NATIVE
+}
+
+enum Availability {
+    IMMEDIATE
+    ONE_TO_TWO_WEEKS
+    ONE_MONTH
+}
+
+enum PayFrequency {
+    HOURLY
+    MONTHLY
+    YEARLY
+}
+
 model User {
-    id           String   @id @default(uuid())
+    id           String    @id @default(uuid())
     firstName    String
     lastName     String
-    email        String   @unique
-    phoneNumber  String?  @unique
+    email        String    @unique
+    phoneNumber  String?   @unique
     passwordHash String?
-    isVerified   Boolean  @default(false)
-    createdAt    DateTime @default(now())
-    updatedAt    DateTime @updatedAt
+    isVerified   Boolean   @default(false)
+    role         UserRole?
+    createdAt    DateTime  @default(now())
+    updatedAt    DateTime  @updatedAt
 
     // Refresh Token (hashed for security)
     refreshTokenHash   String?
@@ -31,7 +69,9 @@ model User {
     otpExpiry   DateTime?
     otpVerified Boolean   @default(false)
 
-    oauthProviders OAuthProvider[]
+    oauthProviders  OAuthProvider[]
+    talentProfile   TalentProfile?
+    employerProfile EmployerProfile?
 
     @@map("users")
 }
@@ -47,4 +87,110 @@ model OAuthProvider {
 
     @@unique([provider, providerId])
     @@map("oauth_providers")
+}
+
+model TalentProfile {
+    id        String   @id @default(uuid())
+    userId    String   @unique
+    fullname  String
+    country   String?
+    city      String?
+    zipCode   String?
+    photoUrl  String?
+    location  String?
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+
+    // Matchlet (Video Pitch) - Mux Integration
+    matchletUrl          String? // Mux playback URL
+    matchletThumbnailUrl String? // Mux thumbnail URL
+    matchletDuration     Int? // in seconds
+    matchletVerified     Boolean @default(false)
+
+    // Mux-specific fields
+    muxUploadId   String? // Mux upload ID
+    muxAssetId    String? // Mux asset ID
+    muxPlaybackId String? // Mux playback ID
+
+    // Job Preferences
+    desiredRoles     String[] // Array of role titles
+    skills           String[] // Array of skills
+    jobTypes         JobType[]
+    locationTypes    LocationType[]
+    openToRelocation Boolean        @default(false)
+    availability     Availability?
+
+    // Pay Expectations
+    payFrequency PayFrequency?
+    payRateMin   Int? // in cents to avoid float issues
+    payRateMax   Int? // in cents
+
+    user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+    education   Education[]
+    experiences Experience[]
+    languages   Language[]
+
+    @@map("talent_profiles")
+}
+
+model Education {
+    id              String    @id @default(uuid())
+    talentProfileId String
+    degreeOrProgram String
+    institution     String
+    startDate       DateTime
+    endDate         DateTime?
+    isCurrent       Boolean   @default(false)
+    createdAt       DateTime  @default(now())
+    updatedAt       DateTime  @updatedAt
+
+    talentProfile TalentProfile @relation(fields: [talentProfileId], references: [id], onDelete: Cascade)
+
+    @@map("education")
+}
+
+model Experience {
+    id               String    @id @default(uuid())
+    talentProfileId  String
+    position         String
+    company          String
+    startDate        DateTime
+    endDate          DateTime?
+    isCurrent        Boolean   @default(false)
+    responsibilities String?   @db.Text
+    createdAt        DateTime  @default(now())
+    updatedAt        DateTime  @updatedAt
+
+    talentProfile TalentProfile @relation(fields: [talentProfileId], references: [id], onDelete: Cascade)
+
+    @@map("experiences")
+}
+
+model Language {
+    id               String              @id @default(uuid())
+    talentProfileId  String
+    languageName     String // e.g., "English", "Spanish"
+    proficiencyLevel LanguageProficiency
+    createdAt        DateTime            @default(now())
+    updatedAt        DateTime            @updatedAt
+
+    talentProfile TalentProfile @relation(fields: [talentProfileId], references: [id], onDelete: Cascade)
+
+    @@map("languages")
+}
+
+model EmployerProfile {
+    id        String   @id @default(uuid())
+    userId    String   @unique
+    fullname  String
+    country   String?
+    city      String?
+    zipCode   String?
+    photoUrl  String?
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+
+    user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+    @@map("employer_profiles")
 }

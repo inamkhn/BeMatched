@@ -3,6 +3,10 @@ import { PrismaService } from '../../prisma/prisma.service';
 import {
   UserRole as PrismaUserRole,
   LanguageProficiency as PrismaLanguageProficiency,
+  Availability as PrismaAvailability,
+  JobType as PrismaJobType,
+  LocationType as PrismaLocationType,
+  PayFrequency as PrismaPayFrequency,
 } from '@prisma/client';
 import { FileUpload } from 'graphql-upload-ts';
 import { JobType } from './dto/job-type.enum';
@@ -497,11 +501,11 @@ export class ProfileService {
     location?: string | null;
     desiredRoles?: string[];
     skills?: string[];
-    jobTypes?: JobType[];
-    locationTypes?: LocationType[];
+    jobTypes?: PrismaJobType[];
+    locationTypes?: PrismaLocationType[];
     openToRelocation?: boolean;
-    availability?: Availability | null;
-    payFrequency?: PayFrequency | null;
+    availability?: PrismaAvailability | null;
+    payFrequency?: PrismaPayFrequency | null;
     payRateMin?: number | null;
     payRateMax?: number | null;
     education?: Array<{
@@ -537,11 +541,11 @@ export class ProfileService {
       location: talentProfile.location || undefined,
       desiredRoles: talentProfile.desiredRoles || [],
       skills: talentProfile.skills || [],
-      jobTypes: talentProfile.jobTypes || [],
-      locationTypes: talentProfile.locationTypes || [],
+      jobTypes: (talentProfile.jobTypes as JobType[]) || [],
+      locationTypes: (talentProfile.locationTypes as LocationType[]) || [],
       openToRelocation: talentProfile.openToRelocation || false,
-      availability: talentProfile.availability || undefined,
-      payFrequency: talentProfile.payFrequency || undefined,
+      availability: (talentProfile.availability as Availability) || undefined,
+      payFrequency: (talentProfile.payFrequency as PayFrequency) || undefined,
       payRateMin: talentProfile.payRateMin ? talentProfile.payRateMin / 100 : undefined,
       payRateMax: talentProfile.payRateMax ? talentProfile.payRateMax / 100 : undefined,
       education:

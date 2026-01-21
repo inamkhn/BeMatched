@@ -2,7 +2,6 @@ import { Module } from '@nestjs/common';
 import { ProfileService } from './profile.service';
 import { ProfileResolver } from './profile.resolver';
 import { MuxWebhookController } from './webhooks/mux-webhook.controller';
-import { WebhookTestController } from './webhooks/webhook-test.controller';
 import { PrismaModule } from '../../prisma/prisma.module';
 import { CloudinaryService } from '../../common/services/cloudinary.service';
 import { MuxService } from '../../common/services/mux.service';
@@ -16,7 +15,7 @@ import './dto/language-proficiency.enum';
 
 @Module({
   imports: [PrismaModule],
-  controllers: [MuxWebhookController, WebhookTestController],
+  controllers: [MuxWebhookController],
   providers: [ProfileService, ProfileResolver, CloudinaryService, MuxService],
   exports: [ProfileService],
 })

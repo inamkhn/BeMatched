@@ -176,7 +176,7 @@ export class AuthService {
   }
 
   private generateOTP(): string {
-    return Math.floor(100000 + Math.random() * 900000).toString();
+    return Math.floor(1000 + Math.random() * 9000).toString();
   }
 
   async forgotPassword(forgotPasswordInput: ForgotPasswordInput) {
@@ -331,7 +331,7 @@ export class AuthService {
   }
 
   async verifyOtp(verifyOtpInput: VerifyOtpInput) {
-    const { otpCode, email } = verifyOtpInput;
+    const { otpCode, email, type } = verifyOtpInput;
 
     // Convert email to lowercase
     const emailLowerCase = email.toLowerCase();
@@ -345,40 +345,88 @@ export class AuthService {
       throw new UnauthorizedException('Invalid verification code');
     }
 
-    // Check if OTP exists and not expired
-    if (!user.otpCode || !user.otpExpiry) {
-      throw new UnauthorizedException('No verification code found. Please request a new one.');
+    let storedOtpCode: string | null;
+    let storedOtpExpiry: Date | null;
+
+    // Check different fields based on verification type
+    if (type === 'EMAIL_VERIFICATION') {
+      storedOtpCode = user.otpCode;
+      storedOtpExpiry = user.otpExpiry;
+
+      // Additional debugging for email verification
+      if (!storedOtpCode || !storedOtpExpiry) {
+        if (user.isVerified) {
+          throw new BadRequestException('Email is already verified. You can login directly.');
+        } else {
+          throw new UnauthorizedException(
+            'No verification code found. Please register or request a new OTP.',
+          );
+        }
+      }
+    } else if (type === 'PASSWORD_RESET') {
+      storedOtpCode = user.resetToken;
+      storedOtpExpiry = user.resetTokenExpiry;
+
+      if (!storedOtpCode || !storedOtpExpiry) {
+        throw new UnauthorizedException(
+          'No password reset code found. Please request password reset first.',
+        );
+      }
+    } else {
+      throw new BadRequestException('Invalid verification type');
     }
 
-    if (user.otpExpiry < new Date()) {
+    if (storedOtpExpiry < new Date()) {
       throw new UnauthorizedException('Verification code has expired. Please request a new one.');
     }
 
     // Verify OTP
-    if (user.otpCode !== otpCode) {
+    if (storedOtpCode !== otpCode) {
       throw new UnauthorizedException('Invalid verification code');
     }
 
-    // Mark user as verified and clear OTP
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: {
-        isVerified: true,
-        otpCode: null,
-        otpExpiry: null,
-        otpVerified: true,
-      },
-    });
+    // Handle different verification types
+    if (type === 'EMAIL_VERIFICATION') {
+      // Mark user as verified and clear OTP
+      await this.prisma.user.update({
+        where: { id: user.id },
+        data: {
+          isVerified: true,
+          otpCode: null,
+          otpExpiry: null,
+          otpVerified: true,
+        },
+      });
 
-    // Generate tokens
-    const { accessToken, refreshToken } = await this.generateTokens(user.id);
+      // Generate tokens for email verification
+      const { accessToken, refreshToken } = await this.generateTokens(user.id);
 
-    return {
-      success: true,
-      message: 'Email verified successfully',
-      accessToken,
-      refreshToken,
-    };
+      return {
+        success: true,
+        message: 'Email verified successfully',
+        accessToken,
+        refreshToken,
+      };
+    } else {
+      // PASSWORD_RESET case
+      // For password reset, extend the session after OTP verification
+      const extendedExpiry = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes from now
+
+      await this.prisma.user.update({
+        where: { id: user.id },
+        data: {
+          otpVerified: true, // Mark as verified for password reset flow
+          resetTokenExpiry: extendedExpiry, // Extend the session
+        },
+      });
+
+      return {
+        success: true,
+        message: 'Verification code verified successfully. You can now reset your password.',
+        accessToken: undefined,
+        refreshToken: undefined,
+      };
+    }
   }
 
   async resetPassword(resetPasswordInput: ResetPasswordInput) {
@@ -401,16 +449,29 @@ export class AuthService {
       throw new BadRequestException('This account uses social login. Cannot reset password.');
     }
 
+    // Check if OTP was verified for password reset
+    if (!user.otpVerified || !user.resetToken || !user.resetTokenExpiry) {
+      throw new UnauthorizedException('Please verify your OTP first before resetting password');
+    }
+
+    // Check if reset token is still valid (additional security check)
+    if (user.resetTokenExpiry < new Date()) {
+      throw new UnauthorizedException(
+        'Reset session has expired. Please request a new password reset.',
+      );
+    }
+
     // Hash new password
     const passwordHash = await bcrypt.hash(newPassword, 12);
 
-    // Update password
+    // Update password and clear reset tokens
     await this.prisma.user.update({
       where: { id: user.id },
       data: {
         passwordHash,
         resetToken: null,
         resetTokenExpiry: null,
+        otpVerified: false, // Reset the verification flag
         // Also clear refresh token to logout from all devices
         refreshTokenHash: null,
         refreshTokenExpiry: null,
